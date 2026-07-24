@@ -300,6 +300,64 @@ describe("service proxy subsystem shape", () => {
       port: 4000,
     });
   });
+
+  it("replaces the previous hostname when the same workspace service moves branches", () => {
+    const serviceProxy = createServiceProxySubsystem({ logger });
+    serviceProxy.registerWorkspaceService({
+      workspaceId: "workspace-a",
+      projectSlug: "repo",
+      branchName: "old-branch",
+      scriptName: "web",
+      port: 3000,
+    });
+    serviceProxy.registerWorkspaceService({
+      workspaceId: "workspace-a",
+      projectSlug: "repo",
+      branchName: "current-branch",
+      scriptName: "web",
+      port: 4000,
+    });
+
+    expect(serviceProxy.getHealthTargetForHostname("web--old-branch--repo.localhost")).toBeNull();
+    expect(
+      serviceProxy.getHealthTargetForHostname("web--current-branch--repo.localhost"),
+    ).toMatchObject({
+      workspaceId: "workspace-a",
+      scriptName: "web",
+      port: 4000,
+    });
+  });
+
+  it("removes the current route after a same-service hostname replacement", () => {
+    const serviceProxy = new ServiceProxyRouteRegistry();
+    serviceProxy.registerRoute({
+      hostname: "web--old-branch--repo.localhost",
+      port: 3000,
+      workspaceId: "workspace-a",
+      projectSlug: "repo",
+      scriptName: "web",
+    });
+    serviceProxy.registerRoute({
+      hostname: "web--current-branch--repo.localhost",
+      port: 4000,
+      workspaceId: "workspace-a",
+      projectSlug: "repo",
+      scriptName: "web",
+    });
+
+    expect(
+      serviceProxy.getHealthTargetForHostname("web--current-branch--repo.localhost"),
+    ).toMatchObject({
+      port: 4000,
+    });
+
+    serviceProxy.removeWorkspaceService({ workspaceId: "workspace-a", scriptName: "web" });
+
+    expect(serviceProxy.getHealthTargetForHostname("web--old-branch--repo.localhost")).toBeNull();
+    expect(
+      serviceProxy.getHealthTargetForHostname("web--current-branch--repo.localhost"),
+    ).toBeNull();
+  });
 });
 
 interface ForwardedFixture {

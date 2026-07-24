@@ -456,6 +456,11 @@ export class ServiceProxyRouteRegistry {
     if (previous) {
       this.removeRoute(previous.hostname);
     }
+    for (const ownerRoute of this.listRoutesForWorkspace(entry.workspaceId)) {
+      if (ownerRoute.scriptName === entry.scriptName) {
+        this.removeRoute(ownerRoute.hostname);
+      }
+    }
     const storedEntry = this.toStoredEntry(entry);
     this.routes.set(storedEntry.hostname, storedEntry);
     for (const alias of this.getRouteHostnames(storedEntry)) {
@@ -531,10 +536,10 @@ export class ServiceProxyRouteRegistry {
   }
 
   removeRouteForWorkspaceScript(params: { workspaceId: string; scriptName: string }): void {
-    const route = this.listRoutesForWorkspace(params.workspaceId).find(
+    const routes = this.listRoutesForWorkspace(params.workspaceId).filter(
       (entry) => entry.scriptName === params.scriptName,
     );
-    if (route) {
+    for (const route of routes) {
       this.removeRoute(route.hostname);
     }
   }
